@@ -1,0 +1,54 @@
+# Isolated Payload test instance: app (Next.js dev server) + PostgreSQL.
+# Persistent state:
+#   - database   -> named volume "pgdata"
+#   - uploads    -> ./media (bind mount, gitignored; back it up together with a DB dump)
+name: payload-cms-tester
+
+services:
+  payload:
+    image: node:22.23.5-alpine
+    ports:
+      # host port configurable via APP_PORT in .env
+      - '${APP_PORT:-3100}:3000'
+    volumes:
+      - .:/home/node/app
+      - node_modules:/home/node/app/node_modules
+      - next_cache:/home/node/app/.next
+      - pnpm_store:/pnpm-store
+    working_dir: /home/node/app/
+    # pnpm version comes from "packageManager" in package.json
+    command: sh -c "corepack enable && pnpm config set store-dir /pnpm-store && pnpm install && pnpm payload migrate && pnpm dev"
+    environment:
+      # file watching across the Windows bind mount needs polling
+      WATCHPACK_POLLING: 'true'
+      CHOKIDAR_USEPOLLING: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-payload}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-payload}
+      POSTGRES_DB: ${POSTGRES_DB:-payload}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # host port 5433 to avoid clashing with a local PostgreSQL
+      - '5433:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  node_modules:
+  next_cache:
+  pnpm_store:
