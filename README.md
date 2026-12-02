@@ -52,6 +52,33 @@ docker compose exec payload pnpm generate:importmap
 
 Collection-Änderung und Migration gehören in denselben Commit.
 
+## Modelle aus Beispieldaten ableiten (`model-cli`)
+
+`tools/model-cli` leitet aus Beispiel-JSON eine Payload-Collection ab und importiert die Datensätze. Ein Datensatz liegt als JSON-Datei unter `data/<slug>/` (ein Objekt oder eine Liste von Objekten); der Ordnername wird zum Collection-Slug.
+
+Einmalig auf dem Host (Node ≥ 20, Docker läuft): `pnpm --dir tools/model-cli install`.
+
+```bash
+pnpm model            # im Terminal: Menü (Pfeiltasten, Enter übernimmt den Vorschlag)
+pnpm model status     # Stand aller Datensätze als JSON
+```
+
+| Schritt | Befehl | Ergebnis |
+|---|---|---|
+| 1 Entwurf | `pnpm model infer ships` | `models/ships.draft.json`: Felder aus allen Beispielen abgeleitet, `importKey` vorgeschlagen |
+| 2 Prüfen | `pnpm model accept ships` | kopiert den Entwurf einmalig nach `models/ships.model.json`. **Diese Datei wird geprüft und von Hand angepasst** (Feldtypen, `required`, `importKey`). |
+| 3 Erzeugen | `pnpm model generate` | `src/collections/generated/*.ts` (nicht von Hand ändern) |
+| 4 Migrieren | `pnpm model migrate --name ships` | Migration erzeugen und anwenden, Typen und Import-Map neu erzeugen (im Container) |
+| 5 Import | `pnpm model import ships [--dry-run]` | Upsert über `importKey`: neu, geändert oder unverändert. Eine Wiederholung schreibt nichts. |
+
+- Kommen neue Beispiele dazu: `infer` erneuern, mit `pnpm model compare ships` die Unterschiede zum geprüften Modell ansehen und von Hand übernehmen (oder `accept --force`, das die Prüfung verwirft).
+- Gruppen (`group`) statt eigener Collections, keine Payload-Lokalisierung: `label.en`/`label.de` sind normale Felder.
+- Jede Collection erhält ein Feld `import_key` (eindeutig, Titel im Admin-Panel), das der Import aus dem `importKey`-Pfad füllt. Payload erlaubt keinen verschachtelten Titel.
+- Teilfelder mit dem Namen `id` heißen `source_id`. Payload legt für ein `id` in einer Gruppe keine Spalte an und verwirft den Wert stillschweigend.
+- Der Import entfernt Leerraum am Anfang und Ende, fasst mehrfachen Leerraum zusammen und speichert leere Zeichenketten als leer (`null`). Er schreibt nur die Felder des Modells.
+- Nach einer Modelländerung braucht der laufende Dev-Server einen Neustart (`docker compose restart payload`), damit die REST-Route der neuen Collection erscheint.
+- Tests: `pnpm --dir tools/model-cli test`.
+
 ## Sicherung und Wiederherstellung (Grundlage für Test 5)
 
 ```bash
