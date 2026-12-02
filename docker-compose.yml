@@ -1,4 +1,8 @@
-version: '3'
+# Isolated Payload test instance: app (Next.js dev server) + PostgreSQL.
+# Persistent state:
+#   - database   -> named volume "pgdata"
+#   - uploads    -> ./media (bind mount, gitignored; back it up together with a DB dump)
+name: payload-cms-tester
 
 services:
   payload:
@@ -8,36 +12,42 @@ services:
     volumes:
       - .:/home/node/app
       - node_modules:/home/node/app/node_modules
+      - next_cache:/home/node/app/.next
+      - pnpm_store:/pnpm-store
     working_dir: /home/node/app/
-    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm install && pnpm dev"
-    depends_on:
-      - mongo
-      # - postgres
+    # pnpm version comes from "packageManager" in package.json
+    command: sh -c "corepack enable && pnpm config set store-dir /pnpm-store && pnpm install && pnpm payload migrate && pnpm dev"
+    environment:
+      # file watching across the Windows bind mount needs polling
+      WATCHPACK_POLLING: 'true'
+      CHOKIDAR_USEPOLLING: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
     env_file:
       - .env
+    depends_on:
+      db:
+        condition: service_healthy
 
-  # Ensure your DATABASE_URL uses 'mongo' as the hostname ie. mongodb://mongo/my-db-name
-  mongo:
-    image: mongo:latest
-    ports:
-      - '27017:27017'
-    command:
-      - --storageEngine=wiredTiger
+  db:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-payload}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-payload}
+      POSTGRES_DB: ${POSTGRES_DB:-payload}
     volumes:
-      - data:/data/db
-    logging:
-      driver: none
-
-  # Uncomment the following to use postgres
-  # postgres:
-  #   restart: always
-  #   image: postgres:latest
-  #   volumes:
-  #     - pgdata:/var/lib/postgresql/data
-  #   ports:
-  #     - "5432:5432"
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # host port 5433 to avoid clashing with a local PostgreSQL
+      - '5433:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
 volumes:
-  data:
-  # pgdata:
+  pgdata:
   node_modules:
+  next_cache:
+  pnpm_store:

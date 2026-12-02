@@ -28,6 +28,10 @@ export default buildConfig({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
     },
+    // Schema changes only via committed migrations (src/migrations), also in dev,
+    // so every model change is reviewable and reproducible on a restored instance.
+    push: false,
+    migrationDir: path.resolve(dirname, 'migrations'),
   }),
   sharp,
   plugins: [],

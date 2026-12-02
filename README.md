@@ -1,67 +1,74 @@
-# Payload Blank Template
+# Payload CMS Tester
 
-This template comes configured with the bare minimum to get started on anything you need.
+Isolierte Testinstanz von [Payload CMS](https://payloadcms.com) 3.94.2 mit PostgreSQL. Wir prüfen damit, ob Payload eine Ausweichoption zu Strapi ist.
+Grundlage ist der offizielle Starter `create-payload-app -t blank --db postgres`; der unveränderte Stand ist der Commit „Add Payload 3.94.2 blank starter“.
 
-## Quick start
+## Aufbau
 
-This template can be deployed directly from our Cloud hosting and it will setup MongoDB and cloud S3 object storage for media.
+| Teil | Wo | Dauerhaft gespeichert in |
+|---|---|---|
+| Anwendung (Next.js + Payload, Dev-Server) | Dienst `payload`, Image `node:22.23.5-alpine` | Code im Repository |
+| Datenbank | Dienst `db`, Image `postgres:17.7-alpine` | Docker-Volume `payload-cms-tester_pgdata` |
+| Hochgeladene Dateien | `./media` (Bind-Mount, nicht in Git) | Projektordner |
+| Datenmodell | `src/collections/*.ts`, `src/payload.config.ts` | Repository |
+| Schemaänderungen | `src/migrations/*` | Repository |
 
-## Quick Start - local setup
+Node läuft bewusst im Container: Payload 3.94 verlangt Node `^22.23.5 || ^24.22.3`. So hängt die Instanz nicht von der lokal installierten Node-Version ab.
 
-To spin up this template locally, follow these steps:
+**Schemaänderungen laufen ausschließlich über Migrationen** (`push: false` in `payload.config.ts`, auch in der Entwicklung). So ist jede Modelländerung im Repository nachvollziehbar und lässt sich auf einer wiederhergestellten Instanz gleich anwenden (Tests 4 und 5).
 
-### Clone
+## Starten
 
-After you click the `Deploy` button above, you'll want to have standalone copy of this repo on your machine. If you've already cloned this repo, skip to [Development](#development).
+Voraussetzung: Docker Desktop.
 
-### Development
+```bash
+cp .env.example .env          # PAYLOAD_SECRET setzen (Befehl steht in der Datei)
+docker compose up -d          # installiert Abhängigkeiten, führt Migrationen aus, startet den Dev-Server
+docker compose logs -f payload
+```
 
-1. First [clone the repo](#clone) if you have not done so already
-2. `cd my-project && cp .env.example .env` to copy the example environment variables. You'll need to add the `MONGODB_URL` from your Cloud project to your `.env` if you want to use S3 storage and the MongoDB database that was created for you.
+- Admin-Panel: <http://localhost:3000/admin>. Beim ersten Aufruf das erste Admin-Konto anlegen.
+- REST-API: <http://localhost:3000/api/<collection>>, z. B. `/api/media`
+- PostgreSQL vom Host: `localhost:5433`, Benutzer, Passwort und Datenbank jeweils `payload`
 
-3. `pnpm install && pnpm dev` to install dependencies and start the dev server
-4. open `http://localhost:3000` to open the app in your browser
+Der erste Start dauert einige Minuten, weil `pnpm install` über den Windows-Bind-Mount langsam ist. `node_modules` und `.next` liegen deshalb in eigenen Docker-Volumes.
 
-That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then check out [Production](#production) once you're ready to build and serve your app, and [Deployment](#deployment) when you're ready to go live.
+Stoppen: `docker compose down`. Daten und Medien bleiben dabei erhalten. `docker compose down -v` **löscht die Datenbank**.
 
-#### Docker (Optional)
+## Modell ändern (Migrationen)
 
-If you prefer to use Docker for local development instead of a local MongoDB instance, the provided docker-compose.yml file can be used.
+```bash
+# 1. Collection in src/collections/ anlegen oder ändern, in payload.config.ts eintragen
+# 2. Migration erzeugen und prüfen
+docker compose exec payload pnpm payload migrate:create <name>
+# 3. anwenden
+docker compose exec payload pnpm payload migrate
+docker compose exec payload pnpm payload migrate:status
+# 4. Typen und Import-Map aktualisieren
+docker compose exec payload pnpm generate:types
+docker compose exec payload pnpm generate:importmap
+```
 
-To do so, follow these steps:
+Collection-Änderung und Migration gehören in denselben Commit.
 
-- Modify the `MONGODB_URL` in your `.env` file to `mongodb://127.0.0.1/<dbname>`
-- Modify the `docker-compose.yml` file's `MONGODB_URL` to match the above `<dbname>`
-- Run `docker-compose up` to start the database, optionally pass `-d` to run in the background.
+## Sicherung und Wiederherstellung (Grundlage für Test 5)
 
-## How it works
+```bash
+mkdir -p backups
+docker compose exec -T db pg_dump -U payload -Fc payload > backups/payload.dump
+# zusätzlich den Ordner ./media sichern
+```
 
-The Payload config is tailored specifically to the needs of most websites. It is pre-configured in the following ways:
+Wiederherstellung auf einer frischen Instanz: Repository klonen, `.env` anlegen, `./media` zurückkopieren und dann:
 
-### Collections
+```bash
+docker compose up -d db
+docker compose exec -T db pg_restore -U payload -d payload --clean --if-exists < backups/payload.dump
+docker compose up -d payload
+```
 
-See the [Collections](https://payloadcms.com/docs/configuration/collections) docs for details on how to extend this functionality.
+`backups/` steht in `.gitignore`.
 
-- #### Users (Authentication)
+## Testplan
 
-  Users are auth-enabled collections that have access to the admin panel.
-
-  For additional help, see the official [Auth Example](https://github.com/payloadcms/payload/tree/3.x/examples/auth) or the [Authentication](https://payloadcms.com/docs/authentication/overview#authentication-overview) docs.
-
-- #### Media
-
-  This is the uploads enabled collection. It features pre-configured sizes, focal point and manual resizing to help you manage your pictures.
-
-### Docker
-
-Alternatively, you can use [Docker](https://www.docker.com) to spin up this template locally. To do so, follow these steps:
-
-1. Follow [steps 1 and 2 from above](#development), the docker-compose file will automatically use the `.env` file in your project root
-1. Next run `docker-compose up`
-1. Follow [steps 4 and 5 from above](#development) to login and create your first admin user
-
-That's it! The Docker instance will help you get up and running quickly while also standardizing the development environment across your teams.
-
-## Questions
-
-If you have any issues or questions, reach out to us on [Discord](https://discord.com/invite/payload) or start a [GitHub discussion](https://github.com/payloadcms/payload/discussions).
+Die Testfälle stehen in `_INTERN/tasks/Payload-CMS-Testplan.md`. Dieser Ordner ist lokal und nicht in Git.

@@ -1,8 +1,8 @@
 {
-  "name": "scaffold",
-  "version": "1.0.0",
-  "description": "A blank template to get started with Payload 3.0",
-  "license": "MIT",
+  "name": "payload-cms-tester",
+  "version": "0.1.0",
+  "description": "Isolated Payload CMS test instance (evaluation as an alternative to Strapi)",
+  "private": true,
   "type": "module",
   "scripts": {
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build",
@@ -57,5 +57,6 @@
       "esbuild",
       "unrs-resolver"
     ]
-  }
+  },
+  "packageManager": "pnpm@10.34.9"
 }
