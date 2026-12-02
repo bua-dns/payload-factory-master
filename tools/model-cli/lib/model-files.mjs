@@ -16,19 +16,46 @@ export function sharedPaths(root) {
   }
 }
 
-export function datasetPaths(root, slug) {
+export function modelPaths(root, slug) {
   const shared = sharedPaths(root)
   return {
-    dataDir: path.join(shared.dataRoot, slug),
     draft: path.join(shared.modelsDir, `${slug}.draft.json`),
     model: path.join(shared.modelsDir, `${slug}.model.json`),
     generated: path.join(shared.generatedDir, `${pascalCase(slug)}.ts`),
-    importStamp: path.join(root, '.model-runs', slug, 'import.json'),
   }
+}
+
+/** Stamp of the last clean import of one data file into one collection. */
+export function importStampPath(root, slug, dataFile) {
+  const name = dataFile.replace(/^data\//, '').replace(/[^A-Za-z0-9._-]+/g, '_')
+  return path.join(root, '.model-runs', slug, `${name}.import.json`)
 }
 
 export function relative(root, file) {
   return path.relative(root, file).split(path.sep).join('/')
+}
+
+export const SLUG_PATTERN = /^[a-z][a-z0-9-]*$/
+
+function toSlug(name) {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '')
+  return slug || 'records'
+}
+
+/** Suggested collection for a data file: its folder (data/ships/a.json → ships), else its name (data/ports.json → ports). */
+export function slugFor(dataFile) {
+  const parts = dataFile.replace(/^data\//, '').split('/')
+  const name = parts.length > 1 ? parts.at(-2) : parts[0].replace(/\.json$/i, '')
+  return toSlug(name)
+}
+
+/** Accepts "data/ships/a.json", "ships/a.json" or an absolute path; returns the project-relative path. */
+export function resolveDataFile(root, given) {
+  const { dataRoot } = sharedPaths(root)
+  const candidates = [path.resolve(root, given), path.resolve(dataRoot, given)]
+  const found = candidates.find((file) => file.startsWith(dataRoot + path.sep) && fs.existsSync(file))
+  if (!found) throw new Error(`no such file under data/: ${given}`)
+  return relative(root, found)
 }
 
 /** Reads the file system for the status module; tests pass a fake with the same shape. */
@@ -37,9 +64,14 @@ export const fsProbe = {
     if (!fs.existsSync(dir)) return []
     return fs.readdirSync(dir).filter((name) => name.endsWith(ext)).sort()
   },
-  dirs(dir) {
+  /** Files with this extension anywhere below dir, as paths relative to dir with "/" separators. */
+  walk(dir, ext) {
     if (!fs.existsSync(dir)) return []
-    return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()
+    return fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(ext))
+      .map((entry) => relative(dir, path.join(entry.parentPath, entry.name)))
+      .sort()
   },
   mtime(file) {
     return fs.existsSync(file) ? fs.statSync(file).mtimeMs : null
@@ -49,10 +81,13 @@ export const fsProbe = {
   },
 }
 
-/** Datasets are the folders under data/ that hold at least one .json file; the folder name is the slug. */
-export function listDatasets(root, probe = fsProbe) {
+/** Every .json file under data/, newest first: { file: 'data/…', mtime }. */
+export function listDataFiles(root, probe = fsProbe) {
   const { dataRoot } = sharedPaths(root)
-  return probe.dirs(dataRoot).filter((slug) => probe.list(path.join(dataRoot, slug), '.json').length > 0)
+  return probe
+    .walk(dataRoot, '.json')
+    .map((name) => ({ file: `data/${name}`, mtime: probe.mtime(path.join(dataRoot, name)) ?? 0 }))
+    .sort((a, b) => b.mtime - a.mtime || a.file.localeCompare(b.file))
 }
 
 export function listModels(root, probe = fsProbe) {
@@ -61,18 +96,14 @@ export function listModels(root, probe = fsProbe) {
 }
 
 /**
- * Every record of a dataset. A file holds one record (an object) or several (an array).
- * @returns {{ files: string[], entries: { file: string, index: number, record: unknown }[] }}
+ * The records of one data file: an array holds one record per item, an object is one record.
+ * @param {string} dataFile project-relative, e.g. "data/ships/sample-01.json"
+ * @returns {{ file: string, index: number, record: unknown }[]}
  */
-export function readRecords(root, slug) {
-  const { dataDir } = datasetPaths(root, slug)
-  const files = fsProbe.list(dataDir, '.json')
-  const entries = files.flatMap((name) => {
-    const content = readJson(path.join(dataDir, name))
-    const records = Array.isArray(content) ? content : [content]
-    return records.map((record, index) => ({ file: `data/${slug}/${name}`, index, record }))
-  })
-  return { files: files.map((name) => `data/${slug}/${name}`), entries }
+export function readRecords(root, dataFile) {
+  const content = readJson(path.join(root, dataFile))
+  const records = Array.isArray(content) ? content : [content]
+  return records.map((record, index) => ({ file: dataFile, index, record }))
 }
 
 export function readJson(file) {
@@ -96,7 +127,7 @@ export function writeJson(file, value) {
 }
 
 export function readModel(root, slug) {
-  const { model } = datasetPaths(root, slug)
+  const { model } = modelPaths(root, slug)
   if (!fs.existsSync(model)) throw new Error(`no reviewed model: ${relative(root, model)} (run "accept ${slug}" first)`)
   return readJson(model)
 }

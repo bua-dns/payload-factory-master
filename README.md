@@ -54,24 +54,26 @@ Collection-Änderung und Migration gehören in denselben Commit.
 
 ## Modelle aus Beispieldaten ableiten (`model-cli`)
 
-`tools/model-cli` leitet aus Beispiel-JSON eine Payload-Collection ab und importiert die Datensätze. Ein Datensatz liegt als JSON-Datei unter `data/<slug>/` (ein Objekt oder eine Liste von Objekten); der Ordnername wird zum Collection-Slug.
+`tools/model-cli` leitet aus einer beliebigen JSON-Datei unter `data/` (beliebig tief) eine Payload-Collection ab und importiert ihre Datensätze. Ein Objekt ist ein Datensatz, eine Liste enthält einen Datensatz je Eintrag. Die Collection heißt wie der Ordner der Datei (`data/ships/sample-01.json` → `ships`). Liegt die Datei direkt in `data/`, heißt sie wie die Datei (`data/ports.json` → `ports`). Mit `--slug <name>` wählt man eine andere; das Menü fragt bei einer neuen Collection nach. Mehrere Dateien können in dieselbe Collection importiert werden.
 
 Einmalig auf dem Host (Node ≥ 20, Docker läuft): `pnpm --dir tools/model-cli install`.
 
 ```bash
-pnpm model            # im Terminal: Menü (Pfeiltasten, Enter übernimmt den Vorschlag)
-pnpm model status     # Stand aller Datensätze als JSON
+pnpm model            # im Terminal: Menü (Datei wählen, Pfeiltasten, Enter übernimmt den Vorschlag)
+pnpm model status     # Stand aller Dateien unter data/ als JSON
 ```
 
 | Schritt | Befehl | Ergebnis |
 |---|---|---|
-| 1 Entwurf | `pnpm model infer ships` | `models/ships.draft.json`: Felder aus allen Beispielen abgeleitet, `importKey` vorgeschlagen |
+| 1 Entwurf | `pnpm model infer data/ships/sample-01.json` | `models/ships.draft.json`: Felder aus dieser Datei abgeleitet, `importKey` vorgeschlagen |
 | 2 Prüfen | `pnpm model accept ships` | kopiert den Entwurf einmalig nach `models/ships.model.json`. **Diese Datei wird geprüft und von Hand angepasst** (Feldtypen, `required`, `importKey`). |
 | 3 Erzeugen | `pnpm model generate` | `src/collections/generated/*.ts` (nicht von Hand ändern) |
 | 4 Migrieren | `pnpm model migrate --name ships` | Migration erzeugen und anwenden, Typen und Import-Map neu erzeugen (im Container) |
-| 5 Import | `pnpm model import ships [--dry-run]` | Upsert über `importKey`: neu, geändert oder unverändert. Eine Wiederholung schreibt nichts. |
+| 5 Import | `pnpm model import data/ships/sample-01.json [--dry-run]` | Upsert über `importKey`: neu, geändert oder unverändert. Eine Wiederholung schreibt nichts. |
 
-- Kommen neue Beispiele dazu: `infer` erneuern, mit `pnpm model compare ships` die Unterschiede zum geprüften Modell ansehen und von Hand übernehmen (oder `accept --force`, das die Prüfung verwirft).
+Dateipfade dürfen auch relativ zu `data/` angegeben werden (`ships/sample-01.json`).
+
+- Kommt eine neue Beispieldatei für eine bestehende Collection dazu: direkt importieren (Felder außerhalb des Modells werden als Hinweis gemeldet und nicht geschrieben), oder mit `infer` einen Entwurf aus ihr ableiten, mit `pnpm model compare ships` die Unterschiede zum geprüften Modell ansehen und von Hand übernehmen (oder `accept --force`, das die Prüfung verwirft).
 - Gruppen (`group`) statt eigener Collections, keine Payload-Lokalisierung: `label.en`/`label.de` sind normale Felder.
 - Jede Collection erhält ein Feld `import_key` (eindeutig, Titel im Admin-Panel), das der Import aus dem `importKey`-Pfad füllt. Payload erlaubt keinen verschachtelten Titel.
 - Teilfelder mit dem Namen `id` heißen `source_id`. Payload legt für ein `id` in einer Gruppe keine Spalte an und verwirft den Wert stillschweigend.

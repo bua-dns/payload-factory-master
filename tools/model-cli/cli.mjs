@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point: node tools/model-cli/cli.mjs <command> ... (no command in a terminal opens the menu)
-import { confirm, select, Separator } from '@inquirer/prompts'
+import { confirm, input, select, Separator } from '@inquirer/prompts'
 
 import { main } from './lib/app.mjs'
 import { runMenu } from './lib/menu.mjs'
@@ -13,6 +13,7 @@ function openMenu() {
     root: PROJECT_ROOT,
     prompts: {
       select: (config) => select(config, context),
+      input: (config) => input(config, context),
       confirm: (config) => confirm(config, context),
       Separator,
     },

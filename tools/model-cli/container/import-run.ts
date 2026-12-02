@@ -1,4 +1,4 @@
-// Runs inside the payload container: pnpm payload run tools/model-cli/container/import-run.ts <slug> plan|write
+// Runs inside the payload container: pnpm payload run tools/model-cli/container/import-run.ts <data file> <slug> plan|write
 // Started by "model-cli import"; prints one result line (RESULT_MARKER + JSON) for the host.
 import { getPayload, type CollectionSlug } from 'payload'
 
@@ -8,14 +8,15 @@ import { IMPORT_KEY_FIELD, planImport, RESULT_MARKER, summarize } from '../lib/i
 
 type PlanRow = { action: 'create' | 'update' | 'unchanged' | 'error'; id?: number | string; doc?: Record<string, unknown> }
 
-const [slug, mode = 'plan'] = process.argv.slice(2)
+const [file, slug, mode = 'plan'] = process.argv.slice(2)
 
 async function run() {
-  if (!slug || !['plan', 'write'].includes(mode)) throw new Error('usage: import-run.ts <slug> plan|write')
+  const validArgs = [file, slug].every(Boolean) && ['plan', 'write'].includes(mode)
+  if (!validArgs) throw new Error('usage: import-run.ts <data file> <slug> plan|write')
   const payload = await getPayload({ config })
   const collection = slug as CollectionSlug
   const model = readModel(PROJECT_ROOT, slug)
-  const { entries } = readRecords(PROJECT_ROOT, slug)
+  const entries = readRecords(PROJECT_ROOT, file)
 
   const findByKey = async (key: string) => {
     const found = await payload.find({
@@ -37,7 +38,7 @@ async function run() {
       if (row.action === 'update' && row.id !== undefined) await payload.update({ collection, id: row.id, data, depth: 0 })
     }
   }
-  return summarize(slug, mode, plan)
+  return { file, ...summarize(slug, mode, plan) }
 }
 
 // Top-level await: "payload run" exits as soon as the import of this module resolves.
