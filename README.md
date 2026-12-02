@@ -27,8 +27,9 @@ docker compose up -d          # installiert Abhängigkeiten, führt Migrationen 
 docker compose logs -f payload
 ```
 
-- Admin-Panel: <http://localhost:3000/admin>. Beim ersten Aufruf das erste Admin-Konto anlegen.
-- REST-API: <http://localhost:3000/api/<collection>>, z. B. `/api/media`
+- Admin-Panel: <http://localhost:3100/admin>. Beim ersten Aufruf das erste Admin-Konto anlegen.
+- REST-API: <http://localhost:3100/api/<collection>>, z. B. `/api/media`
+- Den Host-Port legt `APP_PORT` in `.env` fest (Standard: 3100).
 - PostgreSQL vom Host: `localhost:5433`, Benutzer, Passwort und Datenbank jeweils `payload`
 
 Der erste Start dauert einige Minuten, weil `pnpm install` über den Windows-Bind-Mount langsam ist. `node_modules` und `.next` liegen deshalb in eigenen Docker-Volumes.
