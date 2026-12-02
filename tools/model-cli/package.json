@@ -1,0 +1,20 @@
+{
+  "name": "model-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Derives Payload collections from sample JSON and imports the records (host-side tool)",
+  "type": "module",
+  "bin": {
+    "model-cli": "./cli.mjs"
+  },
+  "scripts": {
+    "start": "node cli.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^8.8.1"
+  }
+}

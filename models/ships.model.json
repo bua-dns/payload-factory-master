@@ -1,0 +1,168 @@
+{
+  "slug": "ships",
+  "importKey": "label.default",
+  "inferredFrom": {
+    "files": [
+      "data/ships/sample-01.json"
+    ],
+    "records": 1
+  },
+  "fields": [
+    {
+      "name": "label",
+      "type": "group",
+      "fields": [
+        {
+          "name": "default",
+          "type": "text"
+        },
+        {
+          "name": "en",
+          "type": "text"
+        },
+        {
+          "name": "de",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "description",
+      "type": "group",
+      "fields": [
+        {
+          "name": "en",
+          "type": "text"
+        },
+        {
+          "name": "de",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "instance_of",
+      "type": "group",
+      "fields": [
+        {
+          "name": "source_id",
+          "custom": {
+            "source": "id"
+          },
+          "type": "text"
+        },
+        {
+          "name": "label",
+          "type": "group",
+          "fields": [
+            {
+              "name": "default",
+              "type": "text"
+            },
+            {
+              "name": "en",
+              "type": "text"
+            },
+            {
+              "name": "de",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vessel_class",
+      "type": "group",
+      "fields": [
+        {
+          "name": "source_id",
+          "custom": {
+            "source": "id"
+          },
+          "type": "text"
+        },
+        {
+          "name": "label",
+          "type": "group",
+          "fields": [
+            {
+              "name": "default",
+              "type": "text"
+            },
+            {
+              "name": "en",
+              "type": "text"
+            },
+            {
+              "name": "de",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "country_of_origin",
+      "type": "group",
+      "fields": [
+        {
+          "name": "source_id",
+          "custom": {
+            "source": "id"
+          },
+          "type": "text"
+        },
+        {
+          "name": "label",
+          "type": "group",
+          "fields": [
+            {
+              "name": "default",
+              "type": "text"
+            },
+            {
+              "name": "en",
+              "type": "text"
+            },
+            {
+              "name": "de",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "manufacturer",
+      "type": "group",
+      "fields": [
+        {
+          "name": "source_id",
+          "custom": {
+            "source": "id"
+          },
+          "type": "text"
+        },
+        {
+          "name": "label",
+          "type": "group",
+          "fields": [
+            {
+              "name": "default",
+              "type": "text"
+            },
+            {
+              "name": "en",
+              "type": "text"
+            },
+            {
+              "name": "de",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
