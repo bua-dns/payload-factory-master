@@ -69,6 +69,7 @@ export interface Config {
   collections: {
     users: User;
     media: Media;
+    ships: Ship;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -78,6 +79,7 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    ships: ShipsSelect<false> | ShipsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -164,6 +166,60 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ships".
+ */
+export interface Ship {
+  id: number;
+  /**
+   * Set by the import from "label.default"
+   */
+  import_key?: string | null;
+  label?: {
+    default?: string | null;
+    en?: string | null;
+    de?: string | null;
+  };
+  description?: {
+    en?: string | null;
+    de?: string | null;
+  };
+  instance_of?: {
+    source_id?: string | null;
+    label?: {
+      default?: string | null;
+      en?: string | null;
+      de?: string | null;
+    };
+  };
+  vessel_class?: {
+    source_id?: string | null;
+    label?: {
+      default?: string | null;
+      en?: string | null;
+      de?: string | null;
+    };
+  };
+  country_of_origin?: {
+    source_id?: string | null;
+    label?: {
+      default?: string | null;
+      en?: string | null;
+      de?: string | null;
+    };
+  };
+  manufacturer?: {
+    source_id?: string | null;
+    label?: {
+      default?: string | null;
+      en?: string | null;
+      de?: string | null;
+    };
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -193,6 +249,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'ships';
+        value: number | Ship;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -276,6 +336,76 @@ export interface MediaSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ships_select".
+ */
+export interface ShipsSelect<T extends boolean = true> {
+  import_key?: T;
+  label?:
+    | T
+    | {
+        default?: T;
+        en?: T;
+        de?: T;
+      };
+  description?:
+    | T
+    | {
+        en?: T;
+        de?: T;
+      };
+  instance_of?:
+    | T
+    | {
+        source_id?: T;
+        label?:
+          | T
+          | {
+              default?: T;
+              en?: T;
+              de?: T;
+            };
+      };
+  vessel_class?:
+    | T
+    | {
+        source_id?: T;
+        label?:
+          | T
+          | {
+              default?: T;
+              en?: T;
+              de?: T;
+            };
+      };
+  country_of_origin?:
+    | T
+    | {
+        source_id?: T;
+        label?:
+          | T
+          | {
+              default?: T;
+              en?: T;
+              de?: T;
+            };
+      };
+  manufacturer?:
+    | T
+    | {
+        source_id?: T;
+        label?:
+          | T
+          | {
+              default?: T;
+              en?: T;
+              de?: T;
+            };
+      };
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
