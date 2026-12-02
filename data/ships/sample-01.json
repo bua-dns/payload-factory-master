@@ -1,0 +1,43 @@
+{
+    "label": {
+        "default": "HMS Phoebe",
+        "en": "HMS Phoebe",
+        "de": ""
+    },
+    "description": {
+        "en": "1890 Pearl-class cruiser",
+        "de": ""
+    },
+    "instance_of": {
+        "id": "Q104843",
+        "label": {
+            "default": "",
+            "en": "cruiser",
+            "de": "Kreuzer"
+        }
+    },
+    "vessel_class": {
+        "id": "Q3210746",
+        "label": {
+            "default": "",
+            "en": "Pearl-class cruiser",
+            "de": ""
+        }
+    },
+    "country_of_origin": {
+        "id": "Q174193",
+        "label": {
+            "default": "",
+            "en": "United Kingdom of Great Britain and Ireland",
+            "de": "Vereinigtes Königreich Großbritannien und Irland"
+        }
+    },
+    "manufacturer": {
+        "id": "Q1207020",
+        "label": {
+            "default": "HMNB  Devonport",
+            "en": "HMNB Devonport",
+            "de": "HMNB  Devonport"
+        }
+    }
+}
