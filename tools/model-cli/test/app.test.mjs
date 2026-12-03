@@ -122,3 +122,37 @@ test('unknown command prints usage and fails; --help succeeds', async () => {
   assert.equal((await cli(root, ['nope'])).code, 1)
   assert.equal((await cli(root, ['status', '--help'])).code, 0)
 })
+
+test('--project <name> works on that instance; an unknown name fails', async () => {
+  const projectsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-'))
+  const root = tempProject()
+  const instance = path.join(projectsDir, 'demo')
+  fs.cpSync(root, instance, { recursive: true })
+  fs.writeFileSync(path.join(instance, 'instance.json'), JSON.stringify({ name: 'demo', appPort: 3101, dbPort: 5434 }))
+  let result
+  const code = await main(['status', '--project', 'demo'], { projectsDir, emit: (value) => (result = value) })
+  assert.equal(code, 0)
+  assert.equal(result.files.length, 2)
+  await assert.rejects(main(['status', '--project', 'nope'], { projectsDir, emit: () => {} }), /no project instance "nope"/)
+})
+
+test('new passes name and data to the factory and starts unless --no-up; a failed start names the folder', async () => {
+  const calls = []
+  const factory = {
+    create: async (options) => (calls.push(['create', options]), { name: options.name, root: '/p/demo' }),
+    start: async () => (calls.push(['start']), { started: true }),
+    list: () => [],
+  }
+  let result
+  await main(['new', 'demo', '--data', 'data/ships', '--no-up'], { factory, emit: (value) => (result = value) })
+  assert.deepEqual(calls, [['create', { name: 'demo', data: ['data/ships'] }]])
+  assert.equal(result.started, false)
+
+  await main(['new', 'demo'], { factory, emit: (value) => (result = value) })
+  assert.equal(result.started, true)
+
+  factory.start = async () => {
+    throw new Error('"docker compose up -d" failed')
+  }
+  await assert.rejects(main(['new', 'demo'], { factory, emit: () => {} }), /instance created in \/p\/demo, but starting it failed/)
+})
