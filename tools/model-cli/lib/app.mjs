@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util'
 
 import { compareModels } from './compare.mjs'
 import { composeExec } from './docker.mjs'
+import { createInstance, startInstance } from './factory.mjs'
 import { renderCollection, renderIndex } from './generate.mjs'
 import { parseResult } from './import-plan.mjs'
 import { inferModel } from './infer.mjs'
@@ -15,7 +16,6 @@ import {
   listDataFiles,
   listModels,
   modelPaths,
-  PROJECT_ROOT,
   readJson,
   readModel,
   readRecords,
@@ -27,12 +27,16 @@ import {
   writeJson,
   writeText,
 } from './model-files.mjs'
+import { instanceRoot, listInstances, MASTER_ROOT, PROJECTS_DIR } from './projects.mjs'
 import { targetStatus } from './status.mjs'
 
 export const USAGE = `model-cli: derive Payload collections from sample JSON under data/ and import the records
 
 Usage: node tools/model-cli/cli.mjs <command> [arguments] [options]   (or: pnpm model …)
        no command in a terminal opens the interactive menu
+
+  The steps work on the project the current directory belongs to (__master, or an instance in
+  ../projects when run there); --project <name> picks an instance from anywhere.
 
   <file> is any .json file under data/ (an object = one record, an array = one record per item).
   The collection is named after the file's folder (data/ships/a.json -> ships), or after the file
@@ -46,6 +50,10 @@ Usage: node tools/model-cli/cli.mjs <command> [arguments] [options]   (or: pnpm 
   migrate [--name <name>]           4  create and apply a migration, regenerate types (docker)
   import <file> [--slug s] [--dry-run]  5  upsert the file's records by importKey (docker)
   menu                              open the interactive menu
+
+  new <name> [--data <path>]… [--no-up]  create the project instance ../projects/<name> from master's
+                                    last commit, copy sample files/folders into its data/, start it (docker)
+  list                              the project instances
 `
 
 const OPTIONS = {
@@ -53,6 +61,9 @@ const OPTIONS = {
   'dry-run': { type: 'boolean' },
   name: { type: 'string' },
   slug: { type: 'string' },
+  project: { type: 'string' },
+  data: { type: 'string', multiple: true },
+  'no-up': { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 }
 
@@ -152,7 +163,41 @@ async function importRecords({ root, arg, options, exec }) {
   return result
 }
 
-const COMMANDS = { status, infer, accept, compare, generate, migrate, import: importRecords }
+async function newInstance({ arg, options, factory }) {
+  const instance = await factory.create({ name: arg, data: options.data ?? [] })
+  if (options['no-up']) return { ...instance, started: false }
+  try {
+    return { ...instance, ...(await factory.start(instance)) }
+  } catch (error) {
+    throw new Error(`instance created in ${instance.root}, but starting it failed: ${error.message}. Start it there with "docker compose up -d".`)
+  }
+}
+
+function list({ factory }) {
+  return { instances: factory.list() }
+}
+
+const COMMANDS = { status, infer, accept, compare, generate, migrate, import: importRecords, new: newInstance, list }
+
+/** Factory commands always work from master and the projects folder next to it. */
+function defaultFactory(masterRoot, projectsDir) {
+  return {
+    create: (options) => createInstance({ ...options, masterRoot, projectsDir }),
+    start: (instance) => startInstance(instance),
+    list: () => listInstances(projectsDir),
+  }
+}
+
+/** The project to work on (--project wins over deps.root) and the defaults that depend on it. */
+function resolveProject(options, deps) {
+  const projectsDir = deps.projectsDir ?? PROJECTS_DIR
+  const root = options.project ? instanceRoot(projectsDir, options.project) : (deps.root ?? MASTER_ROOT)
+  return {
+    root,
+    exec: deps.exec ?? ((args) => composeExec(args, root)),
+    factory: deps.factory ?? defaultFactory(MASTER_ROOT, projectsDir),
+  }
+}
 
 function defaultEmit(result) {
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
@@ -160,19 +205,22 @@ function defaultEmit(result) {
 
 /**
  * @param {string[]} argv command and arguments
- * @param {{ root?: string, emit?: (result: object) => void, exec?: Function, menu?: Function }} deps
+ * @param {{ root?: string, projectsDir?: string, emit?: (result: object) => void, exec?: Function,
+ *           factory?: object, menu?: (choice: { root: string, chosen: boolean }) => Promise<number> }} deps
+ *   root: the project to work on unless --project names one; exec: runs a command in its payload container
  * @returns {Promise<number>} exit code
  */
 export async function main(argv, deps = {}) {
-  const { root = PROJECT_ROOT, emit = defaultEmit, exec = composeExec, menu } = deps
+  const { emit = defaultEmit, menu } = deps
   const { values: options, positionals } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true })
+  const { root, exec, factory } = resolveProject(options, deps)
   const [name, arg] = positionals
-  if (name === 'menu' && menu) return menu()
+  if (name === 'menu' && menu) return menu({ root, chosen: Boolean(options.project) })
   const command = COMMANDS[name]
   if (!command || options.help) {
     process.stderr.write(USAGE)
     return command || options.help ? 0 : 1
   }
-  emit(await command({ root, arg, options, exec }))
+  emit(await command({ root, arg, options, exec, factory }))
   return 0
 }

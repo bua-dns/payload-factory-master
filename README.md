@@ -30,7 +30,7 @@ docker compose logs -f payload
 - Admin-Panel: <http://localhost:3100/admin>. Beim ersten Aufruf das erste Admin-Konto anlegen.
 - REST-API: <http://localhost:3100/api/<collection>>, z. B. `/api/media`
 - Den Host-Port legt `APP_PORT` in `.env` fest (Standard: 3100).
-- PostgreSQL vom Host: `localhost:5433`, Benutzer, Passwort und Datenbank jeweils `payload`
+- PostgreSQL vom Host: `localhost:5433` (`DB_PORT` in `.env`), Benutzer, Passwort und Datenbank jeweils `payload`
 
 Der erste Start dauert einige Minuten, weil `pnpm install` über den Windows-Bind-Mount langsam ist. `node_modules` und `.next` liegen deshalb in eigenen Docker-Volumes.
 
@@ -80,6 +80,24 @@ Dateipfade dürfen auch relativ zu `data/` angegeben werden (`ships/sample-01.js
 - Der Import entfernt Leerraum am Anfang und Ende, fasst mehrfachen Leerraum zusammen und speichert leere Zeichenketten als leer (`null`). Er schreibt nur die Felder des Modells.
 - Nach einer Modelländerung braucht der laufende Dev-Server einen Neustart (`docker compose restart payload`), damit die REST-Route der neuen Collection erscheint.
 - Tests: `pnpm --dir tools/model-cli test`.
+
+## Projektinstanzen erzeugen
+
+`__master` ist die Vorlage für projektspezifische Instanzen in `../projects/<name>`. Jede Instanz hat ein eigenes Git-Repository und einen eigenen Compose-Stack (`payload-<name>`, eigene Datenbank und Ports).
+
+```bash
+pnpm model new museum-x --data data/ships   # anlegen, Beispieldaten mitnehmen, starten (Docker)
+pnpm model new museum-x --no-up             # nur anlegen
+pnpm model list                             # alle Instanzen mit Ports
+pnpm model                                  # Menü: zuerst das Projekt wählen oder „New project instance →“
+```
+
+- **Vorlage ist der letzte Commit von `__master`**, nicht der Arbeitsstand. `new` bricht ab, solange übernommene Dateien uncommittete Änderungen haben. Nicht übernommen werden `data/`, `models/`, die erzeugten Collections, alle Migrationen nach `initial`, `tools/model-cli/` und dieses README.
+- **Ports:** das nächste freie Paar über dem höchsten belegten (`__master` 3100/5433 → 3101/5434 …). Sie stehen in der `.env` und in `instance.json` der Instanz.
+- `--data` kopiert Dateien oder Ordner nach `data/` der Instanz. Was unter `data/` von `__master` liegt, behält dort seinen Pfad.
+- Nach dem Start erzeugt `new` Typen und Import-Map der Instanz neu (ohne die Schiffe aus `__master`) und committet sie.
+- **Das `model-cli` gibt es nur hier.** Es arbeitet auf dem Projekt, in dessen Ordner es aufgerufen wird. In einer Instanz ruft `pnpm model` das Werkzeug aus `__master` auf; von hier aus wählt `--project <name>` die Instanz. Der Container einer Instanz bindet `tools/model-cli` für den Import schreibgeschützt ein (`MODEL_CLI_DIR` in ihrer `.env`). `__master` muss deshalb neben `projects/` liegen.
+- Eine Instanz ist ein Abzug: Spätere Änderungen an `__master` erreichen bestehende Instanzen nicht von selbst. Löschen geht nur von Hand (`docker compose down -v` in der Instanz, dann den Ordner entfernen).
 
 ## Sicherung und Wiederherstellung (Grundlage für Test 5)
 
